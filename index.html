@@ -373,7 +373,16 @@ function zoekPartij(c, p){
 // programma, maar is er geen aparte nieuwe competitie meer: de NIEUW-partijen
 // zitten nu in de lopende ronde, de oude partijen in het archief.
 function afgeslotenNa(dag){
+  // Staan de NIEUW-partijen van deze avond nog als open wedstrijden in
+  // Excel (wedstrijdenNieuw), dan is er niets afgesloten: de nieuwe ronde
+  // is alleen nog niet begonnen.
+  if((D.wedstrijdenNieuw||[]).some(z => z.datum === dag.datum)) return false;
   return !competitie("nieuw") && dag.wedstrijden.some(w => parseTekst(w.tekst).nieuw);
+}
+// Laatste speelavond in het Uitslagenlog. Avonden daarna zijn nog niet
+// ingevoerd: daar mogen geen uitslagen uit oudere partijen bij komen.
+function laatsteLogDag(){
+  return (D.uitslagen||[]).map(x => x.datum).sort().pop() || "";
 }
 
 function uitslagVan(w, dag){
@@ -424,7 +433,11 @@ function toonUitslagen(){
     h += lijstPerRonde(L.wedstrijden, logHtml);
   } else {
     const dag = (D.programma||[]).find(x => x.datum === gekozenDag);
-    h += lijstPerRonde(dag.wedstrijden, w => { const u = uitslagVan(w, dag); return u ? uitslagHtml(u, w.tafel) : ""; });
+    const nogNiet = laatsteLogDag() && gekozenDag > laatsteLogDag();
+    h += lijstPerRonde(dag.wedstrijden, w => {
+      if(nogNiet){ const p = parseTekst(w.tekst); return p.p1 ? uitslagHtml({p}, w.tafel) : ""; }
+      const u = uitslagVan(w, dag); return u ? uitslagHtml(u, w.tafel) : "";
+    });
   }
   el.innerHTML = h;
   el.querySelectorAll(".kiesdag button").forEach(b => b.onclick = () => { gekozenDag = b.dataset.d; toonUitslagen(); });
